@@ -10,7 +10,7 @@
   python vfx.py cut       in.mp4 out.mp4 [--min_silence 0.6]
   python vfx.py music     in.mp4 out.mp4 --file track.mp3 [--db -24]
   python vfx.py whoosh    in.mp4 out.mp4 --at 10
-  python vfx.py progress  in.mp4 out.mp4 [--end 40]
+  python vfx.py progress  in.mp4 out.mp4 [--at 0] [--end 40]
 
 Needs ffmpeg and ffprobe on PATH and Python with Pillow (pip install pillow).
 Colours: neon #E0F353 with ink #141413 text (never white text on neon). Change INK / NEON below for your brand.
@@ -93,7 +93,7 @@ def c_progress(a):
     def dr(im, t, dur):
         d = ImageDraw.Draw(im); d.rectangle((0, 0, W, bh + 4), fill=(20, 20, 19, 140))
         d.rectangle((0, 0, int(W * min(1, t / dur)), bh), fill=NEON)
-    overlay(a.inp, a.out, 0, end, dr)
+    overlay(a.inp, a.out, a.at, end, dr)
 
 
 def c_caption(a):
