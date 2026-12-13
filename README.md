@@ -31,8 +31,27 @@ Each command writes a new file next to your video and never changes the original
 
 Neon #E0F353 with dark ink text. Change `INK` and `NEON` at the top of `scripts/vfx.py` to use your own colours.
 
+## Animation skills (by Maverick Maltin, in Baleelo colours)
+
+Five skills in `.claude/skills` that make a finished 5 to 7 second vertical animation (1080 x 1920 MP4) from one line.
+They are from Maverick Maltin's free [claude-animate-skills](https://github.com/maverickmaltin/claude-animate-skills)
+(MIT licence, kept in `.claude/skills/LICENSE-maverick-maltin.txt`), with Baleelo colours as the default: neon on ink,
+ink on white, never neon on white, no orange.
+
+| Skill | What it makes | Example |
+|---|---|---|
+| /minimal-graphics | An idea explained with simple shapes and moving dots | `/minimal-graphics how compound interest works` |
+| /stick-figure | A stick-figure cartoon that acts out an idea | `/stick-figure why are yawns contagious?` |
+| /graph | A chart that builds itself from your numbers | `/graph TikTok 46K, YouTube 69K, Instagram 86K` |
+| /map-route | A 3D map with a route drawn between two places | `/map-route Flinders Street Station to the MCG` |
+| /breakdown | A product turning in 3D and pulling apart, every part labelled | `/breakdown` with a photo of your phone |
+
+They need Python 3, Google Chrome and `pip install playwright` (the skill checks this and says what is missing).
+/map-route looks up places and routes on the free OpenStreetMap services. Previews are in `docs/previews`.
+Maverick's sixth skill, /zachdfilms, is not included: it needs paid Higgsfield credits.
+
 ## Licence
 
-MIT. Free to use and change. Use only music and footage you have the right to use.
+MIT. Free to use and change. The animation skills keep Maverick Maltin's MIT licence and credit. Use only music and footage you have the right to use.
 
 Made by Baleelo. Learn AI. Stay Human.
