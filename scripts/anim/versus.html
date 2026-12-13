@@ -1,0 +1,64 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas>
+<!--COMMON-->
+<script>
+// /versus: split screen, two stick figures living the two options, counters racing to the result.
+const L = SPEC.left || {label: 'Option A', value: 100}, R = SPEC.right || {label: 'Option B', value: 50};
+const RACE0 = 1.2, RACE1 = (SPEC.duration || 7) - 1.6;
+window.DURATION = SPEC.duration || 7;
+const MAX = Math.max(+L.value || 0, +R.value || 0) || 1;
+const WIN = (+L.value || 0) === (+R.value || 0) ? -1 : ((SPEC.lower_wins ? (+L.value < +R.value) : (+L.value > +R.value)) ? 0 : 1);
+function cards(side) { if (side.cards != null) return side.cards; return Math.max(1, Math.round(12 * (+side.value || 0) / MAX)); }
+
+function column(t, side, i) {
+  const cx = W * (i ? 0.75 : 0.25), colW = W / 2;
+  const y0 = drawTitle.lastY;
+  // option label
+  g.save(); g.globalAlpha = easeOut(seg(t, 0.3, 0.9)); g.fillStyle = C.ink; g.textAlign = 'center'; g.textBaseline = 'top';
+  const lines = wrapLines(side.label, 46 * U, 600, colW - 80 * U); g.font = `600 ${46 * U}px ${FONT}`;
+  lines.slice(0, 2).forEach((l, k) => g.fillText(l, cx, y0 + k * 54 * U)); g.restore();
+  // scene: figure plus the posts it makes
+  const ground = y0 + (PORTRAIT ? 640 : 420) * U, p = seg(t, RACE0, RACE1);
+  g.strokeStyle = C.line; g.lineWidth = 3 * U; g.beginPath(); g.moveTo(cx - colW * 0.38, ground); g.lineTo(cx + colW * 0.38, ground); g.stroke();
+  const pace = side.pace || 1, n = cards(side), shown = Math.min(n, Math.floor(p * n + 0.0001) + (p > 0 ? 1 : 0));
+  for (let k = 0; k < shown; k++) {                                   // little post cards stack up beside the figure
+    const appear = RACE0 + (k / n) * (RACE1 - RACE0), a = backOut(seg(t, appear, appear + 0.35));
+    const col = k % 3, row = Math.floor(k / 3), px = cx + 40 * U + col * 46 * U, py = ground - 40 * U - row * 58 * U;
+    g.save(); g.translate(px, py); g.scale(a, a); g.fillStyle = i === WIN && t > RACE1 ? C.accent : C.fill2; pill(-18 * U, -24 * U, 36 * U, 48 * U, 6 * U); g.fill(); g.restore();
+  }
+  const ph = t * 0.9 * pace;
+  stickFigure(cx - 70 * U, ground, 1.15 * U, ph, {phone: side.phone !== false, bob: 6 * pace, stride: 0.12, arm: Math.sin(ph * 6.28) * 0.6, mood: side.mood});
+  // counter racing to the value
+  const v = Math.min(+side.value || 0, MAX * ease(p)), cy = ground + 70 * U;
+  const big = (PORTRAIT ? 112 : 84) * U, txt = (side.prefix || '') + fmtNum(v, side.decimals) + (side.unit ? ' ' + side.unit : '');
+  g.font = `700 ${big}px ${FONT}`; let fs = big; while (g.measureText(txt).width > colW - 60 * U && fs > 40) { fs -= 4; g.font = `700 ${fs}px ${FONT}`; }
+  const won = i === WIN && t > RACE1 + 0.1, wk = easeOut(seg(t, RACE1 + 0.1, RACE1 + 0.5));
+  if (won && DARK) { const tw = g.measureText(txt).width; g.globalAlpha = wk; g.fillStyle = C.accent; pill(cx - tw / 2 - 26 * U, cy - 8 * U, tw + 52 * U, fs * 1.18, 18 * U); g.fill(); g.globalAlpha = 1; }
+  g.fillStyle = won && DARK ? C.accentInk : C.ink; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(txt, cx, cy);
+  if (won && !DARK) { const tw = g.measureText(txt).width; g.fillRect(cx - tw / 2, cy + fs * 1.12, tw * wk, 8 * U); }
+  // progress bar under the counter
+  const bw = colW * 0.66, by = cy + fs * 1.3 + 24 * U;
+  g.fillStyle = C.line; pill(cx - bw / 2, by, bw, 16 * U, 8 * U); g.fill();
+  g.fillStyle = i === WIN && t > RACE1 ? C.accent : C.ink; if (!DARK && i !== WIN) g.fillStyle = C.fill2;
+  pill(cx - bw / 2, by, Math.max(16 * U, bw * v / MAX), 16 * U, 8 * U); g.fill();
+  if (SPEC.result_label) { g.fillStyle = C.muted; g.font = `400 ${28 * U}px ${FONT}`; g.fillText(SPEC.result_label, cx, by + 40 * U); }
+  return by + 100 * U;
+}
+
+function draw(t) {
+  clear(); drawTitle.lastY = drawTitle(t, SPEC.title || 'This vs that', SPEC.subtitle);
+  // the split: a thin line, and "vs" in the middle
+  const midTop = drawTitle.lastY - 10 * U, a = easeOut(seg(t, 0.2, 0.8));
+  g.strokeStyle = C.line; g.lineWidth = 3 * U; g.beginPath(); g.moveTo(W / 2, midTop); g.lineTo(W / 2, midTop + ((PORTRAIT ? 1000 : 620) * U) * a); g.stroke();
+  const yA = column(t, L, 0), yB = column(t, R, 1);
+  g.save(); g.globalAlpha = a; g.fillStyle = C.bg; g.beginPath(); g.arc(W / 2, midTop + 420 * U, 44 * U, 0, 7); g.fill(); g.strokeStyle = C.ink; g.lineWidth = 3 * U; g.stroke();
+  g.fillStyle = C.ink; g.font = `700 ${34 * U}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('vs', W / 2, midTop + 420 * U); g.restore();
+  if (SPEC.verdict) {                                                // the point, once the race ends
+    const k = easeOut(seg(t, RACE1 + 0.4, RACE1 + 1.0)); g.save(); g.globalAlpha = k; g.fillStyle = C.ink; g.textAlign = 'center'; g.textBaseline = 'top';
+    const lines = wrapLines(SPEC.verdict, 44 * U, 600, W - 160 * U); g.font = `600 ${44 * U}px ${FONT}`;
+    lines.slice(0, 2).forEach((l, k2) => g.fillText(l, W / 2, Math.max(yA, yB) + 10 * U + (1 - k) * 20 * U + k2 * 54 * U)); g.restore();
+  }
+  drawSource(t, SPEC.source);
+}
+window.draw = draw; document.fonts.ready.then(() => { window.READY = true; });
+</script></body></html>

@@ -1,0 +1,79 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas>
+<!--COMMON-->
+<script>
+// /isometric: a tiny 3D room that builds itself piece by piece, then turns to night.
+// Room is 10 x 10 units, height 8. Each item is a preset made of boxes, placed at x, y (0..10) on the floor.
+const DUR = SPEC.duration || 7; window.DURATION = DUR;
+const NIGHT_AT = SPEC.night === false ? 1e9 : DUR - 2.4;
+const DAYC = {wallL: '#ECEBE6', wallR: '#DAD9D3', floor: '#F6F5F1', bg: DARK ? '#141413' : '#FFFFFF', wood: '#B9B3A6', dark: '#3A3A37', mid: '#8A8984', light: '#FFFFFF', screen: '#5E5D59', glow: '#E0F353', green: '#7FA77A', sky: '#CFE3EE', ink: '#141413'};
+// item presets: list of [x, y, z, w, d, h, colourKey]
+const P = {
+  desk:      [[0, 0, 2.6, 3.2, 1.4, 0.2, 'wood'], [0.1, 0.1, 0, 0.2, 0.2, 2.6, 'dark'], [2.9, 0.1, 0, 0.2, 0.2, 2.6, 'dark'], [0.1, 1.1, 0, 0.2, 0.2, 2.6, 'dark'], [2.9, 1.1, 0, 0.2, 0.2, 2.6, 'dark']],
+  monitor:   [[1.3, 0.5, 2.8, 0.6, 0.3, 0.5, 'dark'], [0.6, 0.4, 3.3, 2.0, 0.15, 1.2, 'screen']],
+  laptop:    [[1.0, 0.5, 2.8, 1.2, 0.8, 0.08, 'mid'], [1.0, 0.45, 2.88, 1.2, 0.08, 0.8, 'screen']],
+  chair:     [[0, 0, 0, 1.2, 1.2, 1.6, 'dark'], [0, 1.0, 1.6, 1.2, 0.2, 1.6, 'dark']],
+  lamp:      [[0, 0, 0, 0.6, 0.6, 0.15, 'dark'], [0.25, 0.25, 0.15, 0.12, 0.12, 3.2, 'dark'], [0, 0, 3.3, 0.7, 0.7, 0.6, 'glow']],
+  plant:     [[0, 0, 0, 0.8, 0.8, 0.9, 'mid'], [-0.2, -0.2, 0.9, 1.2, 1.2, 1.4, 'green']],
+  shelf:     [[0, 0, 3.4, 2.6, 0.7, 0.12, 'wood'], [0, 0, 5.0, 2.6, 0.7, 0.12, 'wood'], [0.2, 0.1, 3.52, 0.3, 0.5, 0.9, 'dark'], [0.6, 0.1, 3.52, 0.3, 0.5, 0.7, 'mid'], [1.6, 0.1, 5.12, 0.6, 0.5, 0.5, 'light']],
+  camera:    [[0.3, 0.3, 0, 0.1, 0.1, 3.6, 'dark'], [0, 0, 3.6, 0.7, 0.9, 0.5, 'dark']],
+  'ring-light': [[0.4, 0.4, 0, 0.1, 0.1, 3.8, 'dark'], [0, 0.4, 3.8, 0.9, 0.12, 0.9, 'glow']],
+  mic:       [[0, 0, 2.8, 0.3, 0.3, 0.1, 'dark'], [0.08, 0.08, 2.9, 0.14, 0.14, 0.7, 'dark'], [0.02, 0.02, 3.6, 0.26, 0.26, 0.45, 'mid']],
+  rug:       [[0, 0, 0, 4, 3, 0.05, 'mid']],
+  sofa:      [[0, 0, 0, 3.6, 1.5, 1.0, 'mid'], [0, 1.2, 1.0, 3.6, 0.3, 1.0, 'mid'], [0, 0, 1.0, 0.3, 1.5, 0.5, 'mid'], [3.3, 0, 1.0, 0.3, 1.5, 0.5, 'mid']],
+  bed:       [[0, 0, 0, 3, 4.5, 0.9, 'wood'], [0.1, 0.1, 0.9, 2.8, 4.3, 0.35, 'light'], [0.3, 3.5, 1.25, 2.4, 0.8, 0.3, 'light']],
+  window:    [],                                             // drawn on the wall, see below
+  frame:     [],
+  box:       [[0, 0, 0, 1, 1, 1, 'mid']],
+};
+const ITEMS = SPEC.items || [{type: 'rug', x: 2.5, y: 3}, {type: 'desk', x: 1, y: 0.4}, {type: 'monitor', x: 1, y: 0.4}, {type: 'chair', x: 2, y: 2.4}, {type: 'mic', x: 3.2, y: 0.6}, {type: 'ring-light', x: 6, y: 2.5}, {type: 'camera', x: 5.2, y: 5.2}, {type: 'plant', x: 0.5, y: 7.5}, {type: 'shelf', x: 5.5, y: 0}, {type: 'lamp', x: 8.5, y: 0.6}, {type: 'window', x: 0, y: 4}];
+const BUILD0 = 0.9, BUILD1 = NIGHT_AT - 0.4;
+let S = 50 * U, OY0 = H * 0.6; const OX = W / 2;
+function fit(ttl) { S = Math.min(W * 0.84 / 17.32, (BOTTOM - ttl - 150 * U) / 18); OY0 = ttl + 40 * U + 13 * S; }
+const iso = (x, y, z) => [OX + (x - y) * S * 0.866, OY0 + (x + y) * S * 0.5 - z * S - 5 * S];
+
+function shade(hex, f) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g2 = (n >> 8) & 255, b = n & 255; r = Math.round(r * f); g2 = Math.round(g2 * f); b = Math.round(b * f); return `rgb(${r},${g2},${b})`; }
+function poly(pts, fill) { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.closePath(); g.fillStyle = fill; g.fill(); g.strokeStyle = 'rgba(20,20,19,0.55)'; g.lineWidth = 1.6 * U; g.stroke(); }
+function box(x, y, z, w, d, h, col, night) {
+  const glow = col === DAYC.glow, f = glow ? 1 : (1 - 0.55 * night);
+  const top = [iso(x, y, z + h), iso(x + w, y, z + h), iso(x + w, y + d, z + h), iso(x, y + d, z + h)];
+  const left = [iso(x, y + d, z), iso(x + w, y + d, z), iso(x + w, y + d, z + h), iso(x, y + d, z + h)];
+  const right = [iso(x + w, y, z), iso(x + w, y + d, z), iso(x + w, y + d, z + h), iso(x + w, y, z + h)];
+  poly(left, shade(col, 0.86 * f)); poly(right, shade(col, 0.74 * f)); poly(top, shade(col, 1.0 * f));
+}
+
+function draw(t) {
+  clear(); const night = ease(seg(t, NIGHT_AT, NIGHT_AT + 0.9));
+  if (DARK || night) { g.fillStyle = DARK ? '#141413' : `rgba(20,20,19,${night})`; g.fillRect(0, 0, W, H); }
+  const ttl = drawTitle(t, SPEC.title || 'A tiny creator studio', SPEC.subtitle); fit(ttl);
+  // room: floor and two back walls grow in first
+  const r = easeOut(seg(t, 0.15, 0.9)), wh = 8 * r;
+  poly([iso(0, 0, 0), iso(10, 0, 0), iso(10, 10, 0), iso(0, 10, 0)], shade(DAYC.floor, 1 - 0.6 * night));
+  poly([iso(0, 0, 0), iso(0, 10, 0), iso(0, 10, wh), iso(0, 0, wh)], shade(DAYC.wallL, 1 - 0.6 * night));
+  poly([iso(0, 0, 0), iso(10, 0, 0), iso(10, 0, wh), iso(0, 0, wh)], shade(DAYC.wallR, 1 - 0.6 * night));
+  // items drop in one by one, back to front
+  const order = ITEMS.map((it, i) => ({...it, i})).sort((a, b) => (a.x + a.y) - (b.x + b.y));
+  const n = ITEMS.length;
+  order.forEach(it => {
+    const t0 = BUILD0 + (it.i / n) * (BUILD1 - BUILD0), k = seg(t, t0, t0 + 0.45); if (k <= 0) return;
+    const drop = (1 - backOut(k)) * 3;
+    if (it.type === 'window') {                     // a window on the left wall, sky by day, dark with a moon by night
+      const y0 = it.y, z0 = 3.2 + drop * 0, w2 = 2.6, h2 = 2.6;
+      g.globalAlpha = clamp(k * 2);
+      poly([iso(0, y0, z0), iso(0, y0 + w2, z0), iso(0, y0 + w2, z0 + h2), iso(0, y0, z0 + h2)], night > 0.5 ? '#1B2238' : DAYC.sky);
+      if (night > 0.5) { const [mx, my] = iso(0, y0 + 0.8, z0 + 1.8); g.fillStyle = '#F4F3EE'; g.beginPath(); g.arc(mx, my, 12 * U, 0, 7); g.fill(); }
+      g.globalAlpha = 1; return;
+    }
+    (P[it.type] || P.box).forEach(b => box(it.x + b[0], it.y + b[1], b[2] + drop, b[3] * (it.scale || 1), b[4] * (it.scale || 1), b[5] * (it.scale || 1), DAYC[b[6]] || DAYC.mid, night));
+    if (night > 0 && (it.type === 'lamp' || it.type === 'ring-light' || it.type === 'monitor' || it.type === 'laptop')) {
+      const [gx, gy] = iso(it.x + 0.5, it.y + 0.5, it.type === 'lamp' ? 3.5 : 3.5);
+      const rg = g.createRadialGradient(gx, gy, 0, gx, gy, 260 * U); rg.addColorStop(0, `rgba(224,243,83,${0.38 * night})`); rg.addColorStop(1, 'rgba(224,243,83,0)');
+      g.fillStyle = rg; g.fillRect(gx - 260 * U, gy - 260 * U, 520 * U, 520 * U);
+    }
+  });
+  // the title stays readable at night: redraw it white over the dark room
+  if (night > 0 && !DARK) { const keep = C.ink; C.ink = '#FFFFFF'; C.soft = '#C9C8C2'; g.globalAlpha = night; drawTitle(t, SPEC.title || 'A tiny creator studio', SPEC.subtitle); g.globalAlpha = 1; C.ink = keep; C.soft = '#3A3A37'; }
+  if (SPEC.takeaway) { const k = easeOut(seg(t, NIGHT_AT + 0.5, NIGHT_AT + 1.1)); g.save(); g.globalAlpha = k; g.fillStyle = DARK || night > 0.5 ? '#FFFFFF' : C.ink; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.font = `600 ${44 * U}px ${FONT}`; g.fillText(SPEC.takeaway, W / 2, BOTTOM - 40 * U); g.restore(); }
+}
+window.draw = draw; document.fonts.ready.then(() => { window.READY = true; });
+</script></body></html>

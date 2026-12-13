@@ -50,6 +50,21 @@ They need Python 3, Google Chrome and `pip install playwright` (the skill checks
 /map-route looks up places and routes on the free OpenStreetMap services. Previews are in `docs/previews`.
 Maverick's sixth skill, /zachdfilms, is not included: it needs paid Higgsfield credits.
 
+## Our own animation commands
+
+Five more, written by Baleelo, in `.claude/skills` over one renderer (`scripts/animate.py` and the pages in `scripts/anim`).
+Each makes a silent 1080 x 1920 MP4 on your computer, neon on ink by default (`"theme": "light"` for ink on white).
+
+| Command | What it makes | Example |
+|---|---|---|
+| /versus | Split screen, two stick figures living two options, counters racing to the result | `/versus Posting daily vs once a week` |
+| /scale | Two things drawn to true scale, then the camera pulls back | `/scale How tall is One WTC next to the Pyramids?` |
+| /isometric | A tiny 3D room that builds itself piece by piece, then turns to night | `/isometric A tiny creator studio` |
+| /globe | A dotted 3D globe with glowing arcs from one city | `/globe Flight routes leaving Dublin` |
+| /bar-race | Bars that race and swap places year by year | `/bar-race Most-used social platforms, 2008 to 2024` |
+
+Example specs are in `examples/anim`. Run one yourself: `python scripts/animate.py versus examples/anim/versus.json`.
+
 ## Licence
 
 MIT. Free to use and change. The animation skills keep Maverick Maltin's MIT licence and credit. Use only music and footage you have the right to use.

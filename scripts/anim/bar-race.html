@@ -1,0 +1,54 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas>
+<!--COMMON-->
+<script>
+// /bar-race: bars that race and swap places year by year. Spec: "periods": ["2008", ...], "series": [{"label": "...", "values": [...]}].
+const PERIODS = SPEC.periods || ['2008', '2012', '2016', '2020', '2024'];
+const SERIES = (SPEC.series || [{label: 'A', values: [1, 2, 3, 4, 5]}, {label: 'B', values: [3, 3, 3, 3, 3]}, {label: 'C', values: [2, 4, 1, 5, 2]}]);
+const TOPN = Math.min(SPEC.top || 8, SERIES.length);
+const HOLD = 0.9, STEP = SPEC.step || Math.max(0.7, Math.min(1.6, 6.5 / Math.max(1, PERIODS.length - 1)));
+const RACE0 = 1.0, RACE1 = RACE0 + STEP * (PERIODS.length - 1);
+window.DURATION = SPEC.duration || (RACE1 + HOLD + 0.8);
+const LEADER_LABEL = SERIES.length ? null : null;
+
+function state(t) {                                         // value of each series at time t, and its smooth rank
+  const f = clamp((t - RACE0) / STEP, 0, PERIODS.length - 1), i = Math.min(PERIODS.length - 2, Math.floor(f)), u = ease(f - i);
+  const vals = SERIES.map(s => { const a = +(s.values[i] ?? 0), b = +(s.values[Math.min(i + 1, PERIODS.length - 1)] ?? 0); return PERIODS.length < 2 ? a : lerp(a, b, u); });
+  return {f, vals};
+}
+function ranks(vals) { const idx = vals.map((v, i) => i).sort((a, b) => vals[b] - vals[a]); const r = []; idx.forEach((s, k) => r[s] = k); return r; }
+
+function draw(t) {
+  clear(); const top = drawTitle(t, SPEC.title || 'Bar race', SPEC.subtitle);
+  const {f, vals} = state(t);
+  // smooth rank: blend the ranks a moment before and now
+  const r1 = ranks(vals), r0 = ranks(state(t - 0.25).vals), rk = r1.map((r, i) => lerp(r0[i], r, 0.6));
+  const max = Math.max(...vals, 1e-9);
+  const areaTop = top + 40 * U, areaBot = BOTTOM - (SPEC.source ? 200 : 160) * U, rowH = (areaBot - areaTop) / TOPN, barH = rowH * 0.68;
+  const x0 = (PORTRAIT ? 70 : 280) * U, labW = PORTRAIT ? 0 : 0, maxW = W - x0 - 70 * U - 170 * U;
+  const appear = easeOut(seg(t, 0.4, 1.0));
+  // the period, big and soft, bottom right
+  const pi = Math.round(f); g.fillStyle = DARK ? 'rgba(255,255,255,0.16)' : 'rgba(20,20,19,0.12)'; g.font = `700 ${(PORTRAIT ? 190 : 150) * U}px ${FONT}`;
+  g.textAlign = 'right'; g.textBaseline = 'bottom'; g.fillText(PERIODS[pi], W - 60 * U, areaBot + 120 * U);
+  SERIES.forEach((s, i) => {
+    if (rk[i] > TOPN - 0.01 + 0.6) return; const y = areaTop + rk[i] * rowH, w = Math.max(6 * U, maxW * vals[i] / max) * appear;
+    const lead = r1[i] === 0, hide = clamp(TOPN - rk[i]);
+    g.save(); g.globalAlpha = hide;
+    g.fillStyle = lead ? C.accent : (s.color || C.fill2); if (!DARK && lead) g.fillStyle = C.ink;
+    pill(x0, y, w, barH, 10 * U); g.fill();
+    // label inside the bar when it fits, else to the right of it
+    g.font = `600 ${Math.min(40, barH * 0.42 / U) * U}px ${FONT}`; g.textBaseline = 'middle';
+    const lw = g.measureText(s.label).width, inside = lw + 40 * U < w;
+    g.fillStyle = inside ? (lead ? C.accentInk : (DARK ? '#FFFFFF' : C.ink)) : C.ink; g.textAlign = 'left';
+    g.fillText(s.label, inside ? x0 + 20 * U : x0 + w + 16 * U, y + barH / 2);
+    const val = (s.prefix || SPEC.prefix || '') + fmtNum(vals[i], SPEC.decimals) + (SPEC.unit ? ' ' + SPEC.unit : '');
+    g.font = `700 ${Math.min(38, barH * 0.4 / U) * U}px ${FONT}`; g.fillStyle = C.soft;
+    g.fillText(val, (inside ? x0 + w : x0 + w + lw + 16 * U) + 16 * U, y + barH / 2);
+    g.restore();
+  });
+  if (SPEC.takeaway) { const k = easeOut(seg(t, RACE1 + 0.2, RACE1 + 0.7)); g.save(); g.globalAlpha = k; g.fillStyle = C.ink; g.textAlign = 'center'; g.textBaseline = 'top';
+    g.font = `600 ${42 * U}px ${FONT}`; wrapLines(SPEC.takeaway, 42 * U, 600, W - 160 * U).slice(0, 2).forEach((l, j) => g.fillText(l, W / 2, areaBot + 20 * U + j * 50 * U)); g.restore(); }
+  drawSource(t, SPEC.source);
+}
+window.draw = draw; document.fonts.ready.then(() => { window.READY = true; });
+</script></body></html>

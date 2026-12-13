@@ -1,0 +1,58 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas>
+<!--COMMON-->
+<script>
+// /scale: two (or three) things drawn to true scale, then the camera pulls back to reveal the difference.
+const ITEMS = (SPEC.items || [{label: 'Person', value: 1.7, shape: 'person'}, {label: 'House', value: 8, shape: 'box'}]).slice(0, 3);
+const UNIT = SPEC.unit || 'm';
+window.DURATION = SPEC.duration || 7;
+const SHAPE_W = {tower: 0.16, pyramid: 1.6, box: 0.7, person: 0.28, circle: 1, building: 0.35};
+// world layout: items side by side on the ground, true widths when given
+let x = 0; const placed = ITEMS.map(it => { const h = +it.value, w = it.width != null ? +it.width : h * (SHAPE_W[it.shape] || 0.5);
+  const o = {...it, h, w, x0: x}; x += w + Math.max(h, w) * 0.0 ; return o; });
+const gapUnit = Math.max(...placed.map(p => Math.max(p.h, p.w))) * 0.12;
+x = 0; placed.forEach(p => { p.x0 = x; x += p.w + gapUnit; });
+const WORLD_W = x - gapUnit;
+const small = placed.reduce((a, b) => b.h < a.h ? b : a), big = placed.reduce((a, b) => b.h > a.h ? b : a);
+
+function draw(t) {
+  clear(); const top = drawTitle(t, SPEC.title || 'To scale', SPEC.subtitle);
+  const ground = BOTTOM - (SPEC.source ? 230 : 190) * U, areaH = ground - top - 140 * U, areaW = W - 140 * U;
+  // camera: starts close on the smaller thing, pulls back to show everything
+  const s0 = Math.min(areaH * 0.6 / small.h, areaW * 0.6 / small.w), s1 = Math.min(areaH * 0.9 / big.h, areaW / WORLD_W);
+  const k = ease(seg(t, 1.4, (SPEC.duration || 7) - 2.2)), s = Math.exp(lerp(Math.log(s0), Math.log(s1), k));
+  const camX = lerp(small.x0 + small.w / 2, WORLD_W / 2, k);
+  const X = wx => (wx - camX) * s + W / 2, Y = wy => ground - wy * s;
+  g.strokeStyle = C.line; g.lineWidth = 3 * U; g.beginPath(); g.moveTo(0, ground); g.lineTo(W, ground); g.stroke();
+  placed.forEach((p, i) => {
+    const a = easeOut(seg(t, 0.4 + i * 0.25, 1.0 + i * 0.25)), hh = p.h * a;
+    const x0 = X(p.x0), x1 = X(p.x0 + p.w), xc = (x0 + x1) / 2, yTop = Y(hh);
+    const hi = p === big, col = hi ? C.accent : C.fill2;
+    g.fillStyle = col; g.strokeStyle = C.ink; g.lineWidth = Math.max(2, 3 * U);
+    g.beginPath();
+    if (p.shape === 'pyramid') { g.moveTo(x0, ground); g.lineTo(xc, yTop); g.lineTo(x1, ground); g.closePath(); g.fill(); }
+    else if (p.shape === 'tower') { const sp = hh * 0.12, w = x1 - x0; g.moveTo(x0, ground); g.lineTo(xc - w * 0.32, Y(hh - sp)); g.lineTo(xc + w * 0.32, Y(hh - sp)); g.lineTo(x1, ground); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(xc, Y(hh - sp)); g.lineTo(xc, yTop); g.strokeStyle = col; g.lineWidth = Math.max(2, w * 0.06); g.stroke(); }
+    else if (p.shape === 'circle') { const r = (x1 - x0) / 2 * a; g.arc(xc, ground - r, Math.max(1, r), 0, 7); g.fill(); }
+    else if (p.shape === 'person') { stickFigure(xc, ground, Math.max(0.02, hh * s / 235), 0, {stride: 0, arm: 0.3, color: hi ? C.accent : C.ink}); }
+    else { g.rect(x0, yTop, x1 - x0, ground - yTop); g.fill(); }
+    // label: name and true value, with a thin marker at the top
+    const la = easeOut(seg(t, 0.9 + i * 0.25, 1.5 + i * 0.25)); if (la <= 0) return;
+    const labY = Math.max(top + 40 * U, (p.shape === 'circle' ? ground - (x1 - x0) : yTop) - 24 * U);
+    g.save(); g.globalAlpha = la; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillStyle = C.ink;
+    g.font = `700 ${50 * U}px ${FONT}`; g.fillText(fmtNum(p.h, p.decimals) + ' ' + UNIT, Math.min(W - 120 * U, Math.max(120 * U, xc)), labY);
+    g.font = `400 ${32 * U}px ${FONT}`; g.fillStyle = C.soft; g.fillText(p.label, Math.min(W - 120 * U, Math.max(120 * U, xc)), labY - 58 * U);
+    g.restore();
+  });
+  // the difference, once the camera has pulled back
+  const r = big.h / small.h, rk = easeOut(seg(t, (SPEC.duration || 7) - 1.9, (SPEC.duration || 7) - 1.2));
+  if (rk > 0 && placed.length >= 2) {
+    const txt = SPEC.takeaway || `${big.label} is ${r >= 10 ? Math.round(r) : r.toFixed(1)}x taller`;
+    g.save(); g.globalAlpha = rk; g.font = `700 ${52 * U}px ${FONT}`; const tw = g.measureText(txt).width, y = ground + 50 * U;
+    if (DARK) { g.fillStyle = C.accent; pill(W / 2 - tw / 2 - 30 * U, y, tw + 60 * U, 76 * U, 38 * U); g.fill(); g.fillStyle = C.accentInk; } else g.fillStyle = C.ink;
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, W / 2, y + 40 * U); g.restore();
+  }
+  drawSource(t, SPEC.source);
+}
+window.draw = draw; document.fonts.ready.then(() => { window.READY = true; });
+</script></body></html>
